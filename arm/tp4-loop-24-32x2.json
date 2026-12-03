@@ -1,0 +1,22 @@
+{
+  "notes": "the live tp4-ring recipe with layers 24..31 run twice per forward (SPARK_DS41F_LOOP_LAYERS=24:32:2), nvidia/model.py mounted over the image; unpromoted experiment",
+  "extends": {
+    "config": "config/cluster.json",
+    "shape": "tp4-ring"
+  },
+  "set": {
+    "container": {
+      "mounts": [
+        ["{checkout}/cache", "/cache", "rw"],
+        [
+          "{checkout}/experiments/2026-12-03-looped-layers/overlay/vllm/vllm/models/deepseek_v4_1/nvidia/model.py",
+          "/opt/spark-ds41f/candidate/vllm/vllm/models/deepseek_v4_1/nvidia/model.py",
+          "ro"
+        ]
+      ]
+    },
+    "environment": {
+      "SPARK_DS41F_LOOP_LAYERS": "24:32:2"
+    }
+  }
+}

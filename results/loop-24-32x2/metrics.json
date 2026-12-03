@@ -1,0 +1,16 @@
+{
+ "started": 1796253460.7634366,
+ "seconds": 1451.4589319229126,
+ "delta": {
+  "vllm:request_success_total{engine=\"0\",finished_reason=\"abort\",model_name=\"deepseek-v4.1-flash\"}": 0.0,
+  "vllm:generation_tokens_total{engine=\"0\",model_name=\"deepseek-v4.1-flash\"}": 306370.0,
+  "vllm:request_success_total{engine=\"0\",finished_reason=\"stop\",model_name=\"deepseek-v4.1-flash\"}": 604.0,
+  "vllm:spec_decode_num_draft_tokens_total{engine=\"0\",model_name=\"deepseek-v4.1-flash\"}": 316331.0,
+  "vllm:request_success_total{engine=\"0\",finished_reason=\"error\",model_name=\"deepseek-v4.1-flash\"}": 0.0,
+  "vllm:spec_decode_num_accepted_tokens_total{engine=\"0\",model_name=\"deepseek-v4.1-flash\"}": 218957.0,
+  "vllm:prompt_tokens_total{engine=\"0\",model_name=\"deepseek-v4.1-flash\"}": 116576.0,
+  "vllm:request_success_total{engine=\"0\",finished_reason=\"length\",model_name=\"deepseek-v4.1-flash\"}": 177.0,
+  "vllm:spec_decode_num_drafts_total{engine=\"0\",model_name=\"deepseek-v4.1-flash\"}": 85380.0,
+  "vllm:request_success_total{engine=\"0\",finished_reason=\"repetition\",model_name=\"deepseek-v4.1-flash\"}": 0.0
+ }
+}

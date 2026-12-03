@@ -1,0 +1,110 @@
+--- a/vllm/models/deepseek_v4_1/nvidia/model.py
++++ b/vllm/models/deepseek_v4_1/nvidia/model.py
+@@ -2,6 +2,7 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ import copy
+ import json
++import os
+ import typing
+ from collections.abc import Callable, Iterable
+ from itertools import islice
+@@ -578,8 +579,63 @@
+         biases.get(idx, torch.zeros(num_experts, dtype=torch.float32))
+         for idx in layer_indices
+     ]
++
++
++LOOP_ENV = "SPARK_DS41F_LOOP_LAYERS"
+ 
+ 
++def parse_loop_layers(spec: str) -> tuple[int, int, int] | None:
++    """``SPARK_DS41F_LOOP_LAYERS`` as ``first:end:passes`` (layers ``first`` to
++    ``end - 1`` run ``passes`` times in a row), or None when unset or empty."""
++    spec = spec.strip()
++    if not spec:
++        return None
++    parts = spec.split(":")
++    if len(parts) != 3 or not all(p.strip().isdigit() for p in parts):
++        raise ValueError(f"{LOOP_ENV}={spec!r}: expected first:end:passes")
++    first, end, passes = (int(p) for p in parts)
++    if not first < end or passes < 1:
++        raise ValueError(f"{LOOP_ENV}={spec!r}: needs first < end and passes >= 1")
++    return first, end, passes
++
++
++def loop_schedule(
++    layers, start: int, end: int, loop: tuple[int, int, int] | None, ced_start: int | None
++) -> list[tuple[int, nn.Module]]:
++    """The (index, layer) order the forward runs: every layer once, or with
++    ``loop`` the block ``first..end-1`` repeated ``passes`` times in place.
++
++    A looped layer may own nothing but its sliding-window cache: each pass
++    rewrites the same window slots, so the cache keeps the last pass's KV and
++    needs no extra memory. KV, index-K and compressor owners, Engram layers and
++    the CED boundary carry state a second pass would corrupt, so they are
++    refused, as is a loop outside this rank's layers."""
++    order = list(range(start, end))
++    if loop is None or loop[2] == 1:
++        return [(i, layers[i]) for i in order]
++    first, stop, passes = loop
++    if not (start <= first and stop <= end):
++        raise ValueError(f"{LOOP_ENV}: {first}:{stop} is outside layers {start}:{end}")
++    if ced_start is not None and first <= ced_start:
++        raise ValueError(f"{LOOP_ENV}: the loop must start after the CED boundary {ced_start}")
++    for i in range(first, stop):
++        layer, attn = layers[i], layers[i].attn
++        owner = (
++            attn.is_kv_source
++            or attn.compressor is not None
++            or (attn.indexer is not None and attn.indexer.owns_k)
++        )
++        if owner or getattr(layer, "engram", None) is not None:
++            raise ValueError(f"{LOOP_ENV}: layer {i} owns state a second pass would corrupt")
++    block = list(range(first, stop))
++    order = list(range(start, first)) + block * passes + list(range(stop, end))
++    logger.warning(
++        "%s: layers %d..%d run %d times (%d layer passes, was %d); unpromoted experiment",
++        LOOP_ENV, first, stop - 1, passes, len(order), end - start,
++    )
++    return [(i, layers[i]) for i in order]
++
++
+ class DeepseekV4Model(nn.Module, EagleModelMixin):
+     def __init__(self, *, vllm_config: VllmConfig, prefix: str = ""):
+         super().__init__()
+@@ -662,6 +718,10 @@
+             if getattr(layer, "engram", None) is not None:
+                 layer.engram.prefill_sp_min_rows = self.prefill_sp_min_rows
+         self._expert_disk_cache = self._configure_expert_slot_cache(vllm_config)
++        self._loop = parse_loop_layers(os.environ.get(LOOP_ENV, ""))
++        self._layer_schedule = loop_schedule(
++            self.layers, self.start_layer, self.end_layer, self._loop, self.ced_decoder_start
++        )
+ 
+         # Hashing reads the runner's accepted-only lookback, never KV slot state.
+         self.engram_hash: NgramHashState | None = None
+@@ -744,6 +804,12 @@
+         )
+ 
+     def _set_aux_hidden_state_layers(self, layers: tuple[int, ...]) -> None:
++        if self._loop is not None and self._loop[2] > 1:
++            first, stop, _ = self._loop
++            # A draft layer's feature taken inside the loop would be taken each pass.
++            clash = [n for n in layers if first < n <= stop]
++            if clash:
++                raise ValueError(f"{LOOP_ENV}: the drafter reads layer outputs {clash}")
+         super()._set_aux_hidden_state_layers(layers)
+         if self._graph_outputs is not None:
+             hidden = self._graph_outputs[0]
+@@ -1055,10 +1121,7 @@
+             and get_pp_group().is_last_rank
+             and not torch.cuda.is_current_stream_capturing()
+         )
+-        for idx, layer in enumerate(
+-            islice(self.layers, self.start_layer, self.end_layer),
+-            start=self.start_layer,
+-        ):
++        for idx, layer in self._layer_schedule:
+             boundary_indices = ced_indices if idx == self.ced_decoder_start else None
+             boundary_encoder_only = boundary_indices is not None and encoder_only
+             if (

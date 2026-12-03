@@ -1,0 +1,22 @@
+== baseline
+  GSM8K (thinking off)  246/250  = 98.4%
+  HumanEval+ (high)     base 159/164  plus 154/164  truncated 5  errors 0
+  perplexity code       1.7904  (30642 tokens, 164 docs)
+  perplexity gsm8k      3.1181  (32321 tokens, 200 docs)
+  tool probes           3/3
+  DSpark acceptance     78.5% of draft tokens
+  HumanEval+ tokens     302798 completion (276002 reasoning), 43.9 tok/s per stream at c8
+  finished requests     781 (expect 781 from the battery)
+== loop-24-32x2
+  GSM8K (thinking off)  245/250  = 98.0%
+  HumanEval+ (high)     base 162/164  plus 156/164  truncated 1  errors 0
+  perplexity code       1.8167  (30642 tokens, 164 docs)
+  perplexity gsm8k      3.0674  (32321 tokens, 200 docs)
+  tool probes           3/3
+  DSpark acceptance     69.2% of draft tokens
+  HumanEval+ tokens     261483 completion (236314 reasoning), 31.2 tok/s per stream at c8
+  finished requests     781 (expect 781 from the battery)
+  vs baseline: GSM8K +1 / -2 answers, 5/250 identical outputs
+  vs baseline: HumanEval+ plus +5 / -3, 10/164 identical outputs
+  vs baseline: code NLL/token +0.0181 mean, worse on 103/164 docs
+  vs baseline: gsm8k NLL/token -0.0180 mean, worse on 67/200 docs
