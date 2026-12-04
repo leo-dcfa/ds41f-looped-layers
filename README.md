@@ -10,8 +10,9 @@ be repeated or extended.
 ## What was tested
 
 - **Model:** `deepseek-ai/DeepSeek-V4.1-Flash-1017` at commit `1bae0e10…`. It has 40 layers.
-- **Serving:** vLLM in the `spark-ds41f` kit (release 1120, image `spark-ds41f:1120`) on four GB10 nodes
-  with TP4, with DSpark speculative decoding on.
+- **Serving:** vLLM in the [spark-ds41f](https://github.com/christopherowen/spark-ds41f) kit by
+  christopherowen (release 1120, image `spark-ds41f:1120`) on four GB10 nodes with TP4, with DSpark
+  speculative decoding on. The patch changes that kit's file, which is Apache-2.0.
 - **Change:** `SPARK_DS41F_LOOP_LAYERS=24:32:2`. Layers 24..31 run twice in every forward, so each
   forward makes 48 layer passes instead of 40. That is about 20 % more layer work.
 
